@@ -1,0 +1,18 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 32,
+  "spacing": 4,
+  "modules-left": ["hyprland/workspaces"],
+  "modules-center": ["clock"],
+  "modules-right": ["tray", "custom/fcitx", "network", "bluetooth", "pulseaudio", "battery"],
+  "hyprland/workspaces": {"format": "{name}", "on-scroll-up": "hyprctl dispatch workspace e+1", "on-scroll-down": "hyprctl dispatch workspace e-1"},
+  "clock": {"format": "{:%Y-%m-%d  %H:%M}", "tooltip-format": "{:%A, %B %d, %Y}"},
+  "tray": {"icon-size": 18, "spacing": 8},
+  "custom/fcitx": {"format": "󰌌 {}", "exec": "fcitx5-remote -n", "interval": 2, "on-click": "fcitx5-configtool", "tooltip": true},
+  "network": {"format-wifi": "󰤨 {essid}", "format-ethernet": "󰈀 {ipaddr}", "format-disconnected": "󰤭 offline", "tooltip-format": "{ifname}: {ipaddr}/{cidr}"},
+  "bluetooth": {"format": "󰂯 {status}", "format-connected": "󰂱 {device_alias}", "format-disabled": "󰂲 off", "on-click": "blueman-manager"},
+  "pulseaudio": {"format": "󰕾 {volume}%", "format-muted": "󰖁 muted", "on-click": "pavucontrol"},
+  "battery": {"format": "󰁹 {capacity}%", "format-charging": "󰂄 {capacity}%", "states": {"warning": 30, "critical": 15}},
+  "margin-top": 2
+}

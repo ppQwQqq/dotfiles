@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -e
+
+python3 - <<'PY'
+import glob, json, os, subprocess
+
+def run_hyprctl(*args):
+    env = os.environ.copy()
+    sig = env.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if not sig:
+        sockets = glob.glob(os.path.join(env.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "hypr", "*", ".socket.sock"))
+        if sockets:
+            sig = sockets[0].split(os.sep)[-2]
+    command = ["hyprctl"]
+    if sig:
+        command += ["-i", sig]
+    command += list(args)
+    return subprocess.check_output(command, text=True, stderr=subprocess.STDOUT)
+
+try:
+    try:
+        raw = run_hyprctl("-j", "binds")
+    except subprocess.CalledProcessError:
+        raw = run_hyprctl("binds", "-j")
+    binds = json.loads(raw)
+except Exception as exc:
+    print(f"无法读取 Hyprland 快捷键：{exc}")
+    print("请确认在 Hyprland 会话中运行，并检查：echo $HYPRLAND_INSTANCE_SIGNATURE")
+    raise SystemExit(1)
+
+def combo(binding):
+    raw = binding.get("modmask", binding.get("modifiers", ""))
+    if isinstance(raw, int):
+        mods = {64: "Super", 65: "Super+Shift", 68: "Super+Ctrl", 72: "Super+Alt"}.get(raw, f"修饰键({raw})")
+    else:
+        text = str(raw).replace("MOD4", "SUPER").replace("CONTROL", "CTRL")
+        names = {"SUPER": "Super", "SHIFT": "Shift", "CTRL": "Ctrl", "ALT": "Alt"}
+        mods = "+".join(names.get(x.strip().upper(), x.strip().title()) for x in text.split("+") if x.strip())
+    key = binding.get("key") or str(binding.get("keycode", ""))
+    mouse = {"mouse:272": "鼠标左键", "mouse:273": "鼠标右键", "mouse_down": "滚轮下", "mouse_up": "滚轮上"}
+    key = mouse.get(key, key)
+    return f"{mods}+{key}" if mods else key
+
+labels = {
+    "exec": "启动程序", "killactive": "关闭窗口", "exit": "退出 Hyprland",
+    "fullscreen": "切换全屏", "togglefloating": "切换浮动窗口", "pseudo": "切换伪平铺",
+    "movefocus": "切换焦点", "movewindow": "移动窗口", "workspace": "切换工作区",
+    "movetoworkspace": "移动到工作区", "movetoworkspacesilent": "后台移动到工作区",
+    "togglespecialworkspace": "显示/隐藏特殊工作区", "resizewindow": "调整窗口大小",
+}
+def feature(binding):
+    d = binding.get("dispatcher", "")
+    arg = binding.get("arg", binding.get("arguments", ""))
+    if isinstance(arg, list): arg = " ".join(map(str, arg))
+    arg = str(arg).strip()
+    if d == "mouse":
+        mouse_id = str(binding.get("mouse", binding.get("key", "")))
+        return "移动窗口" if "272" in mouse_id else "调整窗口大小"
+    text = labels.get(d, d)
+    directions = {"l": "左", "r": "右", "u": "上", "d": "下"}
+    if d in ("movefocus", "movewindow") and arg in directions:
+        text += directions[arg]
+    elif d in ("workspace", "movetoworkspace", "movetoworkspacesilent") and arg:
+        text += " " + ("特殊工作区" if "special" in arg else arg)
+    elif d == "exec" and arg:
+        text += "：" + arg
+    elif d == "fullscreen":
+        text = "切换全屏"
+    return text
+
+rows = [(combo(b), feature(b)) for b in binds]
+width = max(24, min(42, max(len(x[0]) for x in rows) + 2)) if rows else 24
+print("╭" + "─" * (width + 2) + "┬" + "─" * 48 + "╮")
+print("│ {:<{}} │ {:<46} │".format("快捷键", width, "功能"))
+print("├" + "─" * (width + 2) + "┼" + "─" * 48 + "┤")
+for key, desc in rows:
+    print("│ {:<{}} │ {:<46} │".format(key, width, desc[:46]))
+print("╰" + "─" * (width + 2) + "┴" + "─" * 48 + "╯")
+print("\nSuper = Windows 键；按 Enter 退出。")
+try:
+    input()
+except EOFError:
+    pass
+PY
