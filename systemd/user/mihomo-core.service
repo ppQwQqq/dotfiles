@@ -4,7 +4,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/opt/mihomo-party/resources/sidecar/mihomo -d %h/.config/mihomo-party/work
+ExecStart=/usr/bin/mihomo -d %h/.config/mihomo
 Restart=on-failure
 RestartSec=3
 LimitNOFILE=1048576

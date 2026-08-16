@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+config_dir="$HOME/.config/mihomo"
+config_file="$config_dir/config.yaml"
+tmp_file="$config_dir/config.yaml.tmp"
+mkdir -p "$config_dir"
+umask 077
+read -r -s -p '请输入 Mihomo 订阅地址（输入不会回显）： ' url
+printf '\\n'
+if [[ -z "$url" || "$url" != https://* ]]; then
+  echo '订阅地址必须是 https:// 开头。' >&2
+  exit 2
+fi
+curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 --output "$tmp_file" "$url"
+if [[ ! -s "$tmp_file" ]]; then
+  rm -f "$tmp_file"
+  echo '下载结果为空。' >&2
+  exit 1
+fi
+if ! grep -Eq '(^|[[:space:]])(proxies|proxy-groups|mixed-port|port):' "$tmp_file"; then
+  rm -f "$tmp_file"
+  echo '下载内容不像 Mihomo 配置。' >&2
+  exit 1
+fi
+if [[ -f "$config_file" ]]; then cp -a "$config_file" "$config_file.bak"; fi
+mv "$tmp_file" "$config_file"
+chmod 600 "$config_file"
+systemctl --user daemon-reload
+systemctl --user enable --now mihomo-core.service
+systemctl --user restart mihomo-core.service
+echo "订阅已保存到 $config_file"
