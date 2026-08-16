@@ -3,28 +3,38 @@ set -Eeuo pipefail
 
 config_dir="$HOME/.config/mihomo"
 config_file="$config_dir/config.yaml"
-tmp_file="$config_dir/config.yaml.tmp"
+tmp_file="$config_dir/config.download.tmp"
+decoded_file="$config_dir/config.decoded.tmp"
 mkdir -p "$config_dir"
 umask 077
 read -r -s -p '请输入 Mihomo 订阅地址（输入不会回显）： ' url
-printf '\\n'
+printf '\n'
 if [[ -z "$url" || "$url" != https://* ]]; then
   echo '订阅地址必须是 https:// 开头。' >&2
   exit 2
 fi
-curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 --output "$tmp_file" "$url"
+curl --fail --location --silent --show-error --connect-timeout 15 --max-time 120 --retry 2 \
+  -H 'User-Agent: clash.meta' -H 'Accept: application/yaml,text/yaml,application/octet-stream,*/*' \
+  --output "$tmp_file" "$url"
 if [[ ! -s "$tmp_file" ]]; then
   rm -f "$tmp_file"
   echo '下载结果为空。' >&2
   exit 1
 fi
-if ! grep -Eq '(^|[[:space:]])(proxies|proxy-groups|mixed-port|port):' "$tmp_file"; then
-  rm -f "$tmp_file"
-  echo '下载内容不像 Mihomo 配置。' >&2
-  exit 1
+config_source="$tmp_file"
+if ! grep -Eiq '(^|[[:space:]])(proxies|proxy-groups|proxy-providers|mixed-port|socks-port|dns|rules):' "$config_source"; then
+  if base64 -d -i "$tmp_file" > "$decoded_file" 2>/dev/null && grep -Eiq '(^|[[:space:]])(proxies|proxy-groups|proxy-providers|mixed-port|socks-port|dns|rules):' "$decoded_file"; then
+    config_source="$decoded_file"
+  else
+    echo '下载内容既不是 YAML，也不是可识别的 Base64 Mihomo 订阅。返回内容前两行：' >&2
+    sed -n '1,2p' "$tmp_file" >&2
+    rm -f "$tmp_file" "$decoded_file"
+    exit 1
+  fi
 fi
 if [[ -f "$config_file" ]]; then cp -a "$config_file" "$config_file.bak"; fi
-mv "$tmp_file" "$config_file"
+mv "$config_source" "$config_file"
+rm -f "$tmp_file" "$decoded_file"
 chmod 600 "$config_file"
 systemctl --user daemon-reload
 systemctl --user enable --now mihomo-core.service

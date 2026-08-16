@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+config_dir="$HOME/.config/mihomo"
+config_file="$config_dir/config.yaml"
+raw_file="$config_dir/subscription.raw.tmp"
+decoded_file="$config_dir/subscription.decoded.tmp"
+tmp_file="$config_dir/config.yaml.tmp"
+mkdir -p "$config_dir"
+umask 077
+
+if [[ $# -ge 1 ]]; then
+  url="$1"
+else
+  read -r -s -p '请输入 VLESS 订阅地址（输入不会回显）： ' url
+  printf '\n'
+fi
+[[ -n "$url" && "$url" == https://* ]] || { echo '订阅地址必须是 https:// 开头。' >&2; exit 2; }
+
+curl -fsSL --connect-timeout 15 --max-time 120 --retry 2 -o "$raw_file" "$url"
+
+base64 --decode --ignore-garbage "$raw_file" > "$decoded_file" 2>/dev/null || true
+python3 - "$raw_file" "$decoded_file" "$tmp_file" <<'PY'
+import json, re, sys, urllib.parse
+raw_path, decoded_path, out = sys.argv[1:]
+raw = open(raw_path, "rb").read().decode("utf-8", "replace")
+decoded = open(decoded_path, "rb").read().decode("utf-8", "replace")
+text = raw if "vless://" in raw else decoded
+if "vless://" not in text:
+    raise SystemExit("解码后没有找到 vless:// 节点。")
+items = []
+for line in re.findall(r"vless://[^\s\r\n]+", text):
+    u = urllib.parse.urlsplit(line.rstrip("'"))
+    q = urllib.parse.parse_qs(u.query)
+    name = urllib.parse.unquote(u.fragment) or f"VLESS-{len(items)+1}"
+    p = {"name": name, "type": "vless", "server": u.hostname, "port": u.port or 443,
+         "uuid": u.username, "tls": q.get("security", [""])[0] == "tls", "udp": True}
+    if q.get("sni", [""])[0]: p["servername"] = q["sni"][0]
+    if q.get("type", [""])[0] == "ws":
+        p["network"] = "ws"
+        ws = {"path": urllib.parse.unquote(q.get("path", ["/"])[0])}
+        if q.get("host", [""])[0]: ws["headers"] = {"Host": q["host"][0]}
+        p["ws-opts"] = ws
+    items.append(p)
+if not items: raise SystemExit("没有找到 vless:// 节点")
+with open(out, "w", encoding="utf-8") as f:
+    f.write("mixed-port: 7890\nsocks-port: 7891\nmode: rule\nlog-level: info\nallow-lan: false\n")
+    f.write("dns:\n  enable: true\n  enhanced-mode: fake-ip\n  nameserver: [223.5.5.5, 1.1.1.1]\nproxies:\n")
+    for p in items: f.write("  - " + json.dumps(p, ensure_ascii=False) + "\n")
+    names = [p["name"] for p in items]
+    f.write("proxy-groups:\n  - name: Proxy\n    type: select\n    proxies: [" + ", ".join(json.dumps(n, ensure_ascii=False) for n in names) + "]\nrules:\n  - MATCH,Proxy\n")
+PY
+
+[[ -s "$tmp_file" ]] || { echo '转换结果为空。' >&2; exit 1; }
+[[ -f "$config_file" ]] && cp -a "$config_file" "$config_file.bak"
+mv "$tmp_file" "$config_file"
+rm -f "$raw_file" "$decoded_file"
+chmod 600 "$config_file"
+echo "配置已生成：$config_file"
+echo '启动服务：systemctl --user enable --now mihomo-core.service'
