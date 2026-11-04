@@ -1,0 +1,14 @@
+# python cache from running the panels in place
+__pycache__/
+*.pyc
+
+# runtime logs
+*.log
+
+# secrets — mihomo runtime config is deployed by hand, never committed
+mihomo/config.yaml
+mihomo/config.yaml.bak
+mihomo/subscription-url
+
+# editor/local
+.claude/
