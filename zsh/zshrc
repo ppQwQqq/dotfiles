@@ -99,11 +99,10 @@ export PATH="/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin:$PATH"
 # fi
 
 # Flutter & Android Env
-export PATH="/opt/flutter/bin:$PATH"
+export PUB_HOSTED_URL=https://pub.flutter-io.cn
+export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
 export ANDROID_HOME="$HOME/Android/Sdk"
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14033849"
-export PATH="$PATH:$ANDROID_HOME/tools:$ANDROID_HOME/tools/bin:$ANDROID_HOME/platform-tools"
-export ANDROID_AVD_HOME="/home/ppqwqqq/.config/.android/avd"
+export PATH="$HOME/flutter/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 
 # Lang
 # if locale -a | grep -q "^en_US.UTF-8$"; then
@@ -116,7 +115,7 @@ export ANDROID_AVD_HOME="/home/ppqwqqq/.config/.android/avd"
 # fi
 
 
-# History 
+# History
 export HISTSIZE=50000
 export SAVEHIST=50000
 export HISTFILE=~/.zsh_history
@@ -130,9 +129,9 @@ setopt HIST_REDUCE_BLANKS
 setopt HIST_IGNORE_SPACE
 setopt HIST_VERIFY
 setopt EXTENDED_HISTORY
-setopt HIST_EXPIRE_DUPS_FIRST  
-setopt HIST_SAVE_NO_DUPS       
-setopt HIST_FIND_NO_DUPS       
+setopt HIST_EXPIRE_DUPS_FIRST
+setopt HIST_SAVE_NO_DUPS
+setopt HIST_FIND_NO_DUPS
 
 # Enable auto completion
 autoload -Uz compinit && compinit
@@ -210,15 +209,14 @@ fi
 # Clean duplicate dirs
 typeset -U PATH
 
-[ -f "/home/ppqwqqq/.ghcup/env" ] && . "/home/ppqwqqq/.ghcup/env" # ghcup-env
 
 ## [Completion]
 ## Completion scripts setup. Remove the following line to uninstall
-[[ -f /home/ppqwqqq/.config/.dart-cli-completion/zsh-config.zsh ]] && . /home/ppqwqqq/.config/.dart-cli-completion/zsh-config.zsh || true
+[[ -f "$HOME/.config/.dart-cli-completion/zsh-config.zsh" ]] && . "$HOME/.config/.dart-cli-completion/zsh-config.zsh" || true
 ## [/Completion]
 
 # Added by Hugging Face CLI installer
-export PATH="/home/ppqwqqq/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 
 # Make git for dotfiles
 alias dot='/usr/bin/git --git-dir=$HOME/.dotfiles/ --work-tree=$HOME'
@@ -228,3 +226,65 @@ alias dot='/usr/bin/git --git-dir=$HOME/.dotfiles/ --work-tree=$HOME'
 if [[ -o interactive && -z "$TMUX" && -z "$SSH_CONNECTION" ]]; then
   tmux new-session -A -s main
 fi
+
+[ -f "/home/ppqwqqq/.ghcup/env" ] && . "/home/ppqwqqq/.ghcup/env" # ghcup-env
+
+# ==================== 远程机器 sshfs 挂载（需先 pacman -S sshfs） ====================
+# mms / mmo 挂载，mmu 卸载；挂载点 ~/mnt/server ~/mnt/opi，nvim 直接开 ~/mnt/... 下的文件
+mms() {
+  mkdir -p ~/mnt/server
+  sshfs srv:/home/ppqwqqq ~/mnt/server -o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3 "$@" && echo "mounted ~/mnt/server"
+}
+mmo() {
+  mkdir -p ~/mnt/opi
+  sshfs opi:/home/orangepi ~/mnt/opi -o reconnect,ServerAliveInterval=15,ServerAliveCountMax=3 "$@" && echo "mounted ~/mnt/opi"
+}
+mmu() { fusermount3 -u ~/mnt/server 2>/dev/null; fusermount3 -u ~/mnt/opi 2>/dev/null; echo unmounted; }
+
+
+
+
+# ==================== tmux 后台窗口完成提醒 ====================
+# 命令跑完(出现新提示符)时,若本窗口处于后台,则给窗口打 @done 标记,
+# tmux 状态栏据此把 tab 高亮为黄色 ✓ (见 ~/.tmux.conf)。
+# 切回该窗口时由 after-select-window 钩子自动清除。
+_tmux_bg_done() {
+  # NOTE: tmux display/set-window-option from inside a pane resolve formats
+  # against the ATTACHED CLIENT's window unless the target is explicit —
+  # so everything below targets $TMUX_PANE directly.
+  [[ -n "$TMUX_PANE" ]] || return
+  if [[ $(tmux display-message -p -t "$TMUX_PANE" '#{window_active}') == 1 ]]; then
+    tmux set-window-option -u -t "$TMUX_PANE" @done 2>/dev/null
+  else
+    tmux set-window-option -t "$TMUX_PANE" @done 1 2>/dev/null
+  fi
+}
+add-zsh-hook precmd _tmux_bg_done
+
+# ==================== 通用动态补全(--generate-completion 协议) ====================
+# 程序自身实现 "--generate-completion"(每行输出一个候选)时,按 Tab 会现场
+# 调用程序拿候选列表。要接入新程序,往 _GENCOMP_PROGRAMS 里加一行程序名:
+typeset -aU _GENCOMP_PROGRAMS
+_GENCOMP_PROGRAMS+=(auto_cmp ./auto_cmp)  # 相对路径调用 ./auto_cmp 与 PATH 调用都注册
+
+zmodload zsh/datetime 2>/dev/null  # EPOCHSECONDS,用于缓存过期
+
+_gencomp_complete() {
+    local prog="$words[1]"
+    local cache="/tmp/.gencomp-cache-${prog//[^a-zA-Z0-9._-]/_}"
+    # 只在补全以 - 开头的词时找程序要候选,其他位置退回文件补全
+    if [[ "$words[CURRENT]" == -* ]]; then
+        local -a candidates
+        if [[ -s "$cache" && $(( EPOCHSECONDS - $(stat -c %Y "$cache" 2>/dev/null || echo 0) )) -lt 5 ]]; then
+            candidates=("${(f)$(<"$cache")}")
+        else
+            candidates=("${(f)$($prog --generate-completion 2>/dev/null)}")
+            [[ ${#candidates} -gt 0 ]] && print -rC1 -- $candidates > "$cache"
+        fi
+        _describe -t candidates 'candidate' candidates
+    else
+        _files
+    fi
+}
+for _p in $_GENCOMP_PROGRAMS; do compdef _gencomp_complete "$_p"; done
+unset _p

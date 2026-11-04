@@ -95,6 +95,8 @@ clone_plugin() {
 
 clone_plugin "zsh-autosuggestions"      "https://github.com/zsh-users/zsh-autosuggestions"
 clone_plugin "zsh-syntax-highlighting"  "https://github.com/zsh-users/zsh-syntax-highlighting.git"
+clone_plugin "zsh-completions"          "https://github.com/zsh-users/zsh-completions.git"
+clone_plugin "zsh-history-substring-search" "https://github.com/zsh-users/zsh-history-substring-search.git"
 
 # ----- deploy configs --------------------------------------------------------
 step "Deploying zsh configs"
