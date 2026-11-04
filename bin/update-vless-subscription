@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 config_dir="$HOME/.config/mihomo"
 config_file="$config_dir/config.yaml"
+url_file="$config_dir/subscription-url"
 raw_file="$config_dir/subscription.raw.tmp"
 decoded_file="$config_dir/subscription.decoded.tmp"
 tmp_file="$config_dir/config.yaml.tmp"
@@ -11,11 +12,15 @@ umask 077
 
 if [[ $# -ge 1 ]]; then
   url="$1"
+elif [[ -s "$url_file" ]]; then
+  url=$(<"$url_file")
 else
   read -r -s -p '请输入 VLESS 订阅地址（输入不会回显）： ' url
   printf '\n'
 fi
 [[ -n "$url" && "$url" == https://* ]] || { echo '订阅地址必须是 https:// 开头。' >&2; exit 2; }
+printf '%s\n' "$url" > "$url_file"
+chmod 600 "$url_file"
 
 curl -fsSL --connect-timeout 15 --max-time 120 --retry 2 -o "$raw_file" "$url"
 
@@ -45,6 +50,9 @@ for line in re.findall(r"vless://[^\s\r\n]+", text):
 if not items: raise SystemExit("没有找到 vless:// 节点")
 with open(out, "w", encoding="utf-8") as f:
     f.write("mixed-port: 7890\nsocks-port: 7891\nmode: rule\nlog-level: info\nallow-lan: false\n")
+    f.write("external-controller: 127.0.0.1:9090\n")
+    f.write("external-ui: ./ui\n")
+    f.write("external-ui-name: metacubexd\n")
     f.write("dns:\n  enable: true\n  enhanced-mode: fake-ip\n  nameserver: [223.5.5.5, 1.1.1.1]\nproxies:\n")
     for p in items: f.write("  - " + json.dumps(p, ensure_ascii=False) + "\n")
     names = [p["name"] for p in items]
@@ -56,5 +64,8 @@ PY
 mv "$tmp_file" "$config_file"
 rm -f "$raw_file" "$decoded_file"
 chmod 600 "$config_file"
+systemctl --user daemon-reload 2>/dev/null || true
+systemctl --user enable --now mihomo-core.service 2>/dev/null || true
+systemctl --user restart mihomo-core.service 2>/dev/null || true
 echo "配置已生成：$config_file"
-echo '启动服务：systemctl --user enable --now mihomo-core.service'
+echo 'Mihomo API：http://127.0.0.1:9090（未设置 API 密钥）；WebUI：http://127.0.0.1:9090/ui'
