@@ -1,0 +1,34 @@
+# LSP servers
+clangd
+lua-language-server
+bash-language-server
+pyright
+ruff
+haskell-language-server
+neocmakelsp
+marksman
+typos-lsp
+harper-ls
+asm-lsp
+
+# Formatters and command-line development tools
+stylua
+clang-format
+black
+isort
+shfmt
+prettier
+asmfmt
+ormolu
+glow
+cpplint
+ast-grep
+hlint
+trivy
+
+# Debug adapters
+codelldb
+debugpy
+haskell-debug-adapter
+bash-debug-adapter
+
