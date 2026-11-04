@@ -1,0 +1,6 @@
+[SddmGreeterTheme]
+Name=hypr-glass
+Description=Frosted-glass dark theme matching the local Hyprland (Tokyo Night) setup
+Type=sddm-theme
+Version=1.0
+ConfigFile=theme.conf

@@ -1,0 +1,16 @@
+// Passwordless GPU fan control for the syspanel (Super+R) fan widget.
+//
+// Lets members of the wheel group run /usr/local/bin/hypr-fanctl (the NVML
+// fan-control helper) through pkexec without a password prompt. The helper
+// itself must be root-owned so only sudo can change what pkexec executes.
+//
+// Install (as root):
+//   sudo install -o root -g root -m 755 ~/.config/hypr/hypr-fanctl /usr/local/bin/
+//   sudo install -o root -g root -m 644 ~/.config/hypr/hypr-fanctl.rules /etc/polkit-1/rules.d/70-hypr-fanctl.rules
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/local/bin/hypr-fanctl" &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
