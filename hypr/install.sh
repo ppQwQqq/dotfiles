@@ -17,7 +17,7 @@ if (( install_packages )); then
   [[ -f /etc/arch-release ]] || { echo 'This script requires Arch Linux.' >&2; exit 1; }
   # quickshell: the status bar; cava: audio spectrum; rofi: launcher;
   # xembedsniproxy: tray icons via sni-proxy.py
-  packages=(hyprland hyprlock hypridle quickshell rofi cava alacritty thunar \
+  packages=(hyprland hyprlock hypridle quickshell rofi cava alacritty thunar swayimg xdg-utils \
     fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons fcitx5-configtool \
     xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk \
     polkit-gnome networkmanager network-manager-applet blueman grim slurp \

@@ -18,7 +18,7 @@ done
 if [ "$packages" -eq 1 ]; then
   command -v pacman >/dev/null || { echo 'Arch Linux/pacman required.' >&2; exit 1; }
   sudo pacman -S --needed hyprland hyprlock hypridle quickshell rofi cava \
-    alacritty thunar fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons \
+    alacritty thunar swayimg xdg-utils fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons \
     fcitx5-configtool xdg-desktop-portal xdg-desktop-portal-hyprland \
     xdg-desktop-portal-gtk polkit-gnome networkmanager network-manager-applet \
     blueman grim slurp wl-clipboard swaybg pavucontrol playerctl \
@@ -64,6 +64,11 @@ for name in "$repo"/hypr/hyprland.lua "$repo"/hypr/*.py "$repo"/hypr/hypr-fanctl
   copy_file "$name" "$HOME/.config/hypr/$(basename "$name")"
 done
 chmod +x "$HOME/.config/hypr/"*.py "$HOME/.config/hypr/hypr-fanctl" 2>/dev/null || true
+
+# ===== Default image viewer =====
+if [ -r /usr/share/applications/swayimg.desktop ]; then
+  bash "$repo/hypr/set-image-defaults.sh"
+fi
 
 # ===== QuickShell bar =====
 link_path "$repo/quickshell" "$HOME/.config/quickshell"

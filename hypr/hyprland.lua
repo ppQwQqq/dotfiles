@@ -89,6 +89,14 @@ hl.layer_rule({
     ignore_alpha = 0.2,
 })
 
+-- Center new Swayimg windows on the monitor where they open.
+hl.window_rule({
+    name = "swayimg",
+    match = { initial_class = "^swayimg$" },
+    float = true,
+    center = true,
+})
+
 -- Volume panel (waybar pulseaudio click / Super+C menu): floats as a
 -- frosted popup, no compositor border — the GTK card draws its own hairline
 -- and rounded corners. Blur needs no rule here: global decoration:blur

@@ -8,7 +8,7 @@ import tempfile
 
 from gtk4_panel import (
     Adw, Gio, GLib, Gtk, Pango, add_escape_handler, hyprctl,
-    install_css, place_window, setup_prgname,
+    install_css, place_window, setup_prgname, use_step_increment_for_mouse_wheel,
 )
 
 setup_prgname("ccpanel")
@@ -219,7 +219,12 @@ class Panel(Adw.ApplicationWindow):
         self._section(body, "OUTPUT")
         vrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6); vrow.add_css_class("vrow"); self.vrow = vrow
         self.vol_icon = Gtk.Label(label="󰕾"); self.vol_icon.add_css_class("name"); vrow.append(self.vol_icon)
-        self.vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, MAX_VOL, 1); self.vol_scale.set_draw_value(False); self.vol_scale.set_hexpand(True); self.vol_scale.connect("value-changed", self._on_vol); vrow.append(self.vol_scale)
+        self.vol_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, MAX_VOL, 1)
+        self.vol_scale.set_draw_value(False)
+        self.vol_scale.set_hexpand(True)
+        use_step_increment_for_mouse_wheel(self.vol_scale)
+        self.vol_scale.connect("value-changed", self._on_vol)
+        vrow.append(self.vol_scale)
         self.vol_pct = Gtk.Label(xalign=1); self.vol_pct.add_css_class("pct"); vrow.append(self.vol_pct)
         self.vol_mute = Gtk.ToggleButton(label="󰕾"); self.vol_mute.add_css_class("mute"); self.vol_mute.connect("toggled", self._set_mute); vrow.append(self.vol_mute); body.append(vrow)
         self._section(body, "PANELS")
@@ -454,7 +459,7 @@ class Panel(Adw.ApplicationWindow):
             tile.handler_block_by_func(callback); tile.set_active(active); tile.handler_unblock_by_func(callback)
         ssid = wifi_ssid(); self.wifi_tile.sub.set_text(ssid if wifi and ssid else "on" if wifi else "off"); self.bt_tile.sub.set_text("on" if bluetooth else "off"); self.air_tile.sub.set_text("on" if not wifi and not bluetooth else "off")
         volume, muted = sink_volume(), sink_muted(); self.vol_scale.handler_block_by_func(self._on_vol);
-        if not self.vol_dragging: self.vol_scale.set_value(volume)
+        if not self.vol_dragging and self.vol_flush is None: self.vol_scale.set_value(volume)
         self.vol_scale.handler_unblock_by_func(self._on_vol); self.vol_pct.set_text(f"{volume}%"); set_class(self.vol_pct, "hot", volume > HOT_VOL); set_class(self.vol_scale, "hot", volume > HOT_VOL)
         self.vol_mute.handler_block_by_func(self._set_mute); self.vol_mute.set_active(muted); self.vol_mute.handler_unblock_by_func(self._set_mute); self.vol_mute.set_label("󰖁" if muted else "󰕾"); self.vol_icon.set_text("󰖁" if muted else "󰕾"); set_class(self.vrow, "muted", muted)
         return True

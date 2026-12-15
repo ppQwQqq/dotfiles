@@ -42,6 +42,23 @@ def add_escape_handler(window):
     return controller
 
 
+def use_step_increment_for_mouse_wheel(scale):
+    """Use the slider's step increment for wheel scrolls."""
+    controller = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
+    controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+
+    def on_scroll(controller, _dx, dy):
+        if controller.get_unit() != Gdk.ScrollUnit.WHEEL or dy == 0:
+            return False
+        scale = controller.get_widget()
+        step = scale.get_adjustment().get_step_increment()
+        scale.set_value(scale.get_value() - dy * step)
+        return True
+
+    controller.connect("scroll", on_scroll)
+    scale.add_controller(controller)
+
+
 def hyprctl(*args, timeout=3):
     signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
     command = ["hyprctl"]

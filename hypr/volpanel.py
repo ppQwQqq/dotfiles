@@ -19,7 +19,10 @@ import os
 import subprocess
 
 import gi
-from gtk4_panel import Adw, Gio, GLib, Gtk, add_escape_handler, install_css, place_window, setup_prgname
+from gtk4_panel import (
+    Adw, Gio, GLib, Gtk, add_escape_handler, install_css, place_window,
+    setup_prgname, use_step_increment_for_mouse_wheel,
+)
 
 # Wayland app_id (and thus the Hyprland window class) comes from the prgname;
 # set it before any widget is realized so window rules can match "volpanel".
@@ -191,6 +194,7 @@ class Row:
                                               0, MAX_VOL, 1)
         self.scale.set_draw_value(False)
         self.scale.set_hexpand(True)
+        use_step_increment_for_mouse_wheel(self.scale)
         self.scale.connect("value-changed", self._on_value)
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", lambda *_args: self._grab())
@@ -228,8 +232,10 @@ class Row:
         ctx = self.box
         set_class(ctx, "default", is_default)
         set_class(ctx, "muted", muted)
-        if not self.dragging:
+        if not self.dragging and self.flush_id is None:
+            self.scale.handler_block_by_func(self._on_value)
             self.scale.set_value(volume)
+            self.scale.handler_unblock_by_func(self._on_value)
         self.pct_label.set_text(f"{volume:.0f}%")
         set_class(self.pct_label, "hot", volume > HOT_VOL)
         set_class(self.scale, "hot", volume > HOT_VOL)

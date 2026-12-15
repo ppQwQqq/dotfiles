@@ -64,6 +64,7 @@ bash tmux/scripts/install_plugins.sh # tmux plugin manager + plugins
 
 ## Notes
 
+- Thunar opens Swayimg for the image formats declared in `swayimg.desktop`. Hyprland centers the floating viewer on its monitor. The installer sets the image associations when Swayimg is installed, and `bash hypr/set-image-defaults.sh` reapplies them on their own.
 - **waybar/** is legacy — the QuickShell bar replaced it (kept for reference)
 - `bin/hyprland-keybinds` is legacy — keybindings live in `hypr/hyprland.lua` now
 - secrets (mihomo `config.yaml`, `subscription-url`) are deployed by hand, never committed
