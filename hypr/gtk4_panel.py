@@ -68,19 +68,25 @@ def place_window(window, width, height, mode="center", retries=10, slot=None,
             monitor = next((item for item in monitors if item.get("focused")), None)
             client = next((item for item in clients if item.get("pid") == os.getpid()), None)
             if monitor and client:
+                # monitors -j reports physical pixels; window at/size are
+                # logical, so scale the monitor box down before doing any
+                # centering math (fractional scales included).
+                mscale = monitor.get("scale") or 1
+                mon_w = monitor["width"] / mscale
+                mon_h = monitor["height"] / mscale
                 actual_w, actual_h = client.get("size", [width, height])
                 if mode == "center":
-                    x = monitor["x"] + (monitor["width"] - actual_w) // 2
-                    y = monitor["y"] + (monitor["height"] - actual_h) // 2
+                    x = monitor["x"] + int((mon_w - actual_w) // 2)
+                    y = monitor["y"] + int((mon_h - actual_h) // 2)
                 elif mode == "under-bar":
-                    x = monitor["x"] + (monitor["width"] - actual_w) // 2
+                    x = monitor["x"] + int((mon_w - actual_w) // 2)
                     y = monitor["y"] + 46
                 elif right_offset is not None:
-                    x = monitor["x"] + monitor["width"] - actual_w - right_offset
+                    x = monitor["x"] + int(mon_w) - actual_w - right_offset
                     y = monitor["y"] + 50
                 elif slot is not None:
                     gap = 10
-                    x = monitor["x"] + monitor["width"] - actual_w - gap - slot * (actual_w + gap)
+                    x = monitor["x"] + int(mon_w) - actual_w - gap - slot * (actual_w + gap)
                     y = monitor["y"] + 46
                 else:
                     return False

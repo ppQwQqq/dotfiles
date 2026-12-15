@@ -154,9 +154,10 @@ def place_centered():
             me = next((c for c in ask("clients", "-j")
                        if c.get("pid") == os.getpid()), None)
             if mon and me:
-                w, h = me.get("size", [WIDTH, HEIGHT])
-                x = mon["x"] + (mon["width"] - w) // 2
-                y = mon["y"] + (mon["height"] - h) // 2
+                # monitors -j is physical pixels; window coords are logical.
+                mscale = mon.get("scale") or 1
+                x = mon["x"] + int((mon["width"] / mscale - w) // 2)
+                y = mon["y"] + int((mon["height"] / mscale - h) // 2)
                 lua = (f'hl.dsp.window.move({{ window = "address:'
                        f'{me["address"]}", x = {x}, y = {y} }})')
                 sh("hyprctl", "-i", sig, "dispatch", lua)

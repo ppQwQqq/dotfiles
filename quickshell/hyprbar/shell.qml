@@ -35,6 +35,7 @@ ShellRoot {
     property string volumeText: "󰕾 --"
     property bool volumeMuted: false
     property string batteryText: "󰁹 --"
+    property bool batteryPresent: true   // false on machines without a battery → module hidden
     property color batteryColor: "#b7bdd1"
     property var trayIconMapping: ({})
     property string desktopTheme: "dark"
@@ -532,15 +533,22 @@ ShellRoot {
 
     Process {
         id: batteryProcess
-        command: ["sh", "-c", "b=$(find /sys/class/power_supply -maxdepth 1 -type d -name 'BAT*' | head -1); [ -n \"$b\" ] || exit; cap=$(cat \"$b/capacity\"); status=$(cat \"$b/status\"); [ \"$status\" = Charging ] && icon='󰂄' || icon='󰁹'; printf '%s %s%%' \"$icon\" \"$cap\""]
+        command: ["sh", "-c", "for b in /sys/class/power_supply/BAT*; do [ -e \"$b\" ] || exit 0; cap=$(cat \"$b/capacity\" 2>/dev/null) || exit 0; status=$(cat \"$b/status\" 2>/dev/null); [ \"$status\" = Charging ] && icon='󰂄' || icon='󰁹'; printf '%s %s%%' \"$icon\" \"$cap\"; exit 0; done"]
         running: true
         stdout: StdioCollector {
             waitForEnd: true
             onStreamFinished: {
-                batteryText = text.trim() || "󰁹 --"
-                const match = batteryText.match(/(\d+)%/)
-                const capacity = match ? Number(match[1]) : 100
-                batteryColor = capacity <= 15 ? red : capacity <= 30 ? yellow : "#b7bdd1"
+                const t = text.trim()
+                if (!t) {
+                    // No battery on this machine (desktop / plugged adapter
+                    // without power_supply BAT*): hide the module for good.
+                    batteryPresent = false
+                } else {
+                    batteryText = t
+                    const match = batteryText.match(/(\d+)%/)
+                    const capacity = match ? Number(match[1]) : 100
+                    batteryColor = capacity <= 15 ? red : capacity <= 30 ? yellow : "#b7bdd1"
+                }
                 batteryProcess.running = false
             }
         }
@@ -884,6 +892,10 @@ ShellRoot {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: function(mouse) { run(mouse.button === Qt.RightButton ? "pavucontrol" : "/home/ppqwqqq/.config/hypr/volpanel.py") }
                     }
+                }
+                Module {
+                    visible: barBatteryVisible && batteryPresent
+                    label: batteryText; tip: "Battery"; labelColor: batteryColor
                 }
             }
         }
