@@ -1,5 +1,5 @@
 # LSP servers
-clangd
+clice
 lua-language-server
 bash-language-server
 pyright

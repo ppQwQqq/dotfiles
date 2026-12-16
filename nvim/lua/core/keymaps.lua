@@ -299,7 +299,7 @@ map("n", "]d", next_diagnostic, { desc = "Next Diagnostic (Quick)" })
 map("n", "[d", previous_diagnostic, { desc = "Previous Diagnostic (Quick)" })
 
 ------------------------------------------
--- LSP - Clangd Specific (C/C++/CUDA)
+-- LSP - Clice (C/C++/CUDA)
 ------------------------------------------
 
 -- 头文件/源文件切换
@@ -312,7 +312,7 @@ map("n", "<Leader>ch", function()
 		return
 	end
 
-	if pcall(vim.cmd, "ClangdSwitchSourceHeader") then
+	if pcall(vim.cmd, "LspCliceSwitchSourceHeader") then
 		return
 	end
 
@@ -327,15 +327,15 @@ map("n", "<Leader>ch", function()
 	else
 		vim.notify("Could not find corresponding header/source file", vim.log.levels.WARN)
 	end
-end, { desc = "Switch Source/Header (Clangd)" })
+end, { desc = "Switch Source/Header (Clice)" })
 
--- Clangd 状态显示
+-- Clice 状态显示
 map("n", "<Leader>cs", function()
 	local clients = vim.lsp.get_clients({ bufnr = 0 })
 	for _, client in ipairs(clients) do
-		if client.name == "clangd" then
+		if client.name == "clice" then
 			local info = {
-				"Clangd Status:",
+				"Clice Status:",
 				"  PID: " .. (client.process_id or "N/A"),
 				"  Root: " .. (client.config.root_dir or "single file mode"),
 			}
@@ -343,8 +343,8 @@ map("n", "<Leader>cs", function()
 			return
 		end
 	end
-	vim.notify("No clangd client found", vim.log.levels.WARN)
-end, { desc = "Clangd Status" })
+	vim.notify("No Clice client found", vim.log.levels.WARN)
+end, { desc = "Clice Status" })
 
 ------------------------------------------
 -- LSP - Inlay Hints (C/C++/CUDA)
@@ -459,22 +459,20 @@ map("n", "<Leader>cf", function()
 	end
 
 	local clients = vim.lsp.get_clients({ bufnr = 0 })
-	local has_clangd = false
+	local clice
 	for _, client in ipairs(clients) do
-		if client.name == "clangd" and client.server_capabilities.documentFormattingProvider then
-			has_clangd = true
+		if client.name == "clice" and client.server_capabilities.documentFormattingProvider then
+			clice = client
 			break
 		end
 	end
 
-	if has_clangd then
+	if clice then
 		vim.lsp.buf.format({
 			async = true,
-			filter = function(client)
-				return client.name == "clangd"
-			end,
+			id = clice.id,
 		})
-		vim.notify("Formatted with clangd LSP (using .clang-format)", vim.log.levels.INFO)
+		vim.notify("Formatted with Clice LSP (using .clang-format)", vim.log.levels.INFO)
 	else
 		local clang_format = tool_path("clang-format")
 		if not clang_format then
@@ -490,16 +488,12 @@ map("n", "<Leader>cf", function()
 end, { desc = "Format File (C/C++/CUDA use .clang-format)" })
 
 map("n", "<Leader>cH", function()
-	if not pcall(vim.cmd, "ClangdSwitchSourceHeader") then
-		vim.notify("No clangd source/header switch command available", vim.log.levels.WARN)
+	if not pcall(vim.cmd, "LspCliceSwitchSourceHeader") then
+		vim.notify("No Clice source/header switch command available", vim.log.levels.WARN)
 	end
 end, { silent = true, desc = "Switch Source/Header" })
 
-map("n", "<Leader>cI", function()
-	if not pcall(vim.cmd, "ClangdSymbolInfo") then
-		vim.notify("No clangd symbol info command available", vim.log.levels.WARN)
-	end
-end, { silent = true, desc = "Clangd Symbol Info" })
+map("n", "<Leader>cI", vim.lsp.buf.hover, { silent = true, desc = "Show Symbol Information" })
 
 map("v", "<Leader>cf", function()
 	local ft = vim.bo.filetype
@@ -546,8 +540,8 @@ end, { desc = "Insert Markdown code block" })
 -- 	callback = function()
 -- 		local clients = vim.lsp.get_clients({ bufnr = 0 })
 -- 		for _, client in ipairs(clients) do
--- 			if client.name == "clangd" and client.server_capabilities.documentFormattingProvider then
--- 				vim.lsp.buf.format({ async = false, filter = function(c) return c.name == "clangd" end })
+-- 			if client.name == "clice" and client.server_capabilities.documentFormattingProvider then
+-- 				vim.lsp.buf.format({ async = false, filter = function(c) return c.name == "clice" end })
 -- 				return
 -- 			end
 -- 		end

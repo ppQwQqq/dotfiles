@@ -7,7 +7,7 @@ return {
 		},
 		ensure_installed = {
 			-- LSP Servers
-			"clangd",
+			"clice",
 			"lua_ls",
 			"bashls",
 			-- "neocmakelsp",

@@ -61,146 +61,6 @@ local function project_python(root)
 	return exepath("python3") ~= "python3" and exepath("python3") or exepath("python")
 end
 
-local function clangd_threads()
-	local detected = (vim.uv.available_parallelism and vim.uv.available_parallelism()) or 8
-	local override = tonumber(vim.env.CLANGD_THREADS)
-	if override and override > 0 then
-		return math.floor(override)
-	end
-
-	-- 13980HX has plenty of cores, but clangd can crash from memory spikes when
-	-- background indexing and C++/CUDA templates run with too much parallelism.
-	return math.max(4, math.min(detected, 8))
-end
-
-local function clangd_bin()
-	local candidates = {
-		vim.env.CLANGD_BIN,
-		"/usr/bin/clangd",
-		"/usr/local/bin/clangd",
-	}
-
-	for _, candidate in ipairs(candidates) do
-		if candidate and candidate ~= "" and vim.fn.executable(candidate) == 1 then
-			return candidate
-		end
-	end
-
-	return exepath("clangd")
-end
-
-local function cuda_fallback_flags()
-	local flags = {}
-
-	-- 检测 GPU 架构
-	local sm_ok, sm_out = pcall(vim.fn.systemlist, {
-		"nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader",
-	})
-	if sm_ok and sm_out and #sm_out > 0 then
-		local cap = vim.trim(sm_out[1])
-		if cap ~= "" then
-			-- "6.1" → "sm_61"
-			table.insert(flags, "--cuda-gpu-arch=sm_" .. cap:gsub("%.", ""))
-		end
-	end
-
-	-- 检测 CUDA 路径
-	local cuda_paths = { "/opt/cuda", "/usr/local/cuda" }
-	for _, p in ipairs(cuda_paths) do
-		if vim.uv.fs_stat(p .. "/bin/nvcc") then
-			table.insert(flags, "--cuda-path=" .. p)
-			break
-		end
-	end
-
-	return flags
-end
-
-local function clangd_command(threads)
-	threads = threads or clangd_threads()
-	return {
-		clangd_bin(),
-		"--offset-encoding=utf-16",
-		"--background-index",
-		"--background-index-priority=low",
-		"--completion-style=detailed",
-		"--function-arg-placeholders",
-		"--header-insertion=never",
-		"--pch-storage=disk",
-		"--enable-config",
-		"--limit-results=120",
-		"--limit-references=800",
-		("-j=%d"):format(threads),
-		"--query-driver=/usr/bin/clang-*,/usr/bin/clang++,/usr/bin/gcc-*,/usr/bin/g++-*,/usr/bin/cc,/usr/bin/c++,/usr/bin/nvcc,/opt/cuda/bin/nvcc",
-		"--malloc-trim",
-	}
-end
-
-local clangd_reflection_notified = {}
-local clangd_suppressed_diagnostic_uris = {}
-local clangd_diagnostics_mode = vim.g.clangd_diagnostics_mode or "auto"
-
-local function file_contains(path, needle, max_bytes)
-	local stat = vim.uv.fs_stat(path)
-	if not stat or stat.type ~= "file" then
-		return false
-	end
-
-	local file = io.open(path, "rb")
-	if not file then
-		return false
-	end
-
-	local data = file:read(max_bytes or math.min(stat.size, 4 * 1024 * 1024)) or ""
-	file:close()
-	return data:find(needle, 1, true) ~= nil
-end
-
-local function clangd_buffer_reflection_target(client, bufnr)
-	local file = vim.api.nvim_buf_get_name(bufnr)
-	if file == "" then
-		return false, nil
-	end
-
-	local root = client.config.root_dir or client.root_dir or root_pattern({
-		".clangd",
-		"compile_commands.json",
-		"CMakeLists.txt",
-		".git",
-	}, file)
-
-	local normalized = vim.fs.normalize(file)
-	if normalized:find("/meta/", 1, true) or normalized:find("refl", 1, true) then
-		return true, root
-	end
-
-	return false, root
-end
-
-local function clangd_should_suppress_diagnostics(client, bufnr)
-	local override = vim.b[bufnr].clangd_diagnostics
-	if override == "on" then
-		return false, client.config.root_dir or client.root_dir
-	elseif override == "off" then
-		return true, client.config.root_dir or client.root_dir
-	end
-
-	if clangd_diagnostics_mode == "on" then
-		return false, client.config.root_dir or client.root_dir
-	elseif clangd_diagnostics_mode == "off" then
-		return true, client.config.root_dir or client.root_dir
-	end
-
-	return clangd_buffer_reflection_target(client, bufnr)
-end
-
-local function clangd_clear_diagnostics(bufnr)
-	for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, name = "clangd" })) do
-		local namespace = vim.lsp.diagnostic.get_namespace(client.id)
-		vim.diagnostic.reset(namespace, bufnr)
-	end
-end
-
 local function run_job(cmd, cwd)
 	local result = vim.system(cmd, { cwd = cwd, text = true }):wait()
 	return result.code == 0, table.concat(vim.tbl_filter(function(s)
@@ -381,12 +241,11 @@ return {
 			{ "j-hui/fidget.nvim", opts = {} },
 			{ "folke/neodev.nvim", opts = {} },
 			{ "hrsh7th/cmp-nvim-lsp" },
-			{ "p00f/clangd_extensions.nvim", ft = { "c", "cpp", "objc", "objcpp", "cuda", "proto" } },
 		},
 
 		config = function()
 			-- ==================== 文件类型关联 ====================
-			-- .tpp 模板实现文件识别为 cpp，使 clangd 自动 attach
+			-- .tpp 模板实现文件识别为 cpp，使 clice 自动 attach
 			vim.filetype.add({
 				extension = {
 					tpp = "cpp",
@@ -452,7 +311,6 @@ return {
 				capabilities = cmp_nvim_lsp.default_capabilities(capabilities)
 			end
 			capabilities.textDocument.completion.editsNearCursor = true
-			capabilities.offsetEncoding = { "utf-16" }
 
 			local function enable_inlay_hints(bufnr)
 				if vim.lsp.inlay_hint then
@@ -461,30 +319,7 @@ return {
 			end
 
 			local function on_attach(client, bufnr)
-				if client.name == "clangd" then
-					local suppress_diagnostics, root = clangd_should_suppress_diagnostics(client, bufnr)
-					local uri = vim.uri_from_bufnr(bufnr)
-					if suppress_diagnostics then
-						clangd_suppressed_diagnostic_uris[uri] = true
-						clangd_clear_diagnostics(bufnr)
-						if vim.lsp.semantic_tokens then
-							pcall(vim.lsp.semantic_tokens.stop, bufnr, client.id)
-						end
-						enable_inlay_hints(bufnr)
-
-						local notice_key = root or vim.api.nvim_buf_get_name(bufnr)
-						if notice_key ~= "" and not clangd_reflection_notified[notice_key] then
-							clangd_reflection_notified[notice_key] = true
-							vim.notify(
-								"clangd: disabled diagnostics for GCC reflection target; inlay hints remain enabled",
-								vim.log.levels.WARN
-							)
-						end
-					else
-						clangd_suppressed_diagnostic_uris[uri] = nil
-						enable_inlay_hints(bufnr)
-					end
-				elseif client.name == "pyright" or client.name == "hls" then
+				if client.name == "pyright" or client.name == "hls" then
 					enable_inlay_hints(bufnr)
 				end
 
@@ -493,65 +328,19 @@ return {
 				end
 			end
 
-			local clangd_config = {
-				capabilities = vim.tbl_deep_extend("force", {}, capabilities, {
-					offsetEncoding = { "utf-16" },
-				}),
-				on_attach = on_attach,
-				handlers = {
-					["textDocument/publishDiagnostics"] = function(err, result, ctx, config)
-						if result and result.uri and clangd_suppressed_diagnostic_uris[result.uri] then
-							result = vim.tbl_deep_extend("force", {}, result, { diagnostics = {} })
-						end
-						return vim.lsp.diagnostic.on_publish_diagnostics(err, result, ctx, config)
-					end,
-				},
-				filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
-				root_markers = {
-					".clangd",
-					".clang-tidy",
-					".clang-format",
-					"compile_commands.json",
-					"compile_flags.txt",
-					"CMakePresets.json",
-					"CMakeLists.txt",
-					"configure.ac",
-					".git",
-				},
-				cmd = clangd_command(),
-				init_options = {
-					clangdFileStatus = true,
-					usePlaceholders = true,
-					completeUnimported = true,
-					semanticHighlighting = true,
-					fallbackFlags = (function()
-						local flags = { "-std=c++23" }
-						vim.list_extend(flags, cuda_fallback_flags())
-						return flags
-					end)(),
-				},
-				single_file_support = true,
-			}
-
-			local ok_clangd_ext, clangd_extensions = pcall(require, "clangd_extensions")
-			if ok_clangd_ext then
-				clangd_extensions.setup({
-					server = clangd_config,
-					extensions = {
-						autoSetHints = false,
-						inlay_hints = {
-							inline = vim.fn.has("nvim-0.10") == 1,
-							highlight = "LspInlayHint",
-						},
-						ast = {
-							highlights = { detail = "Comment" },
-						},
-						symbol_info = { border = "rounded" },
-						memory_usage = { border = "rounded" },
-					},
-				})
-			end
-			vim.lsp.config("clangd", clangd_config)
+			vim.lsp.config("clice", {
+				capabilities = capabilities,
+			})
+			-- Keep nvim-lspconfig's on_attach, which registers Clice's commands.
+			vim.api.nvim_create_autocmd("LspAttach", {
+				group = vim.api.nvim_create_augroup("CliceInlayHints", { clear = true }),
+				callback = function(event)
+					local client = vim.lsp.get_client_by_id(event.data.client_id)
+					if client and client.name == "clice" then
+						enable_inlay_hints(event.buf)
+					end
+				end,
+			})
 
 			vim.lsp.config("lua_ls", {
 				capabilities = capabilities,
@@ -827,7 +616,7 @@ return {
 
 			require("mason-lspconfig").setup({
 				ensure_installed = {
-					"clangd",
+					"clice",
 					"lua_ls",
 					"bashls",
 					"pyright",
@@ -840,7 +629,7 @@ return {
 			})
 
 			local servers = {
-				"clangd",
+				"clice",
 				"lua_ls",
 				"bashls",
 				"pyright",
@@ -911,101 +700,6 @@ return {
 				)
 			end, {
 				desc = "Generate .asm-lsp.toml in the assembly project root",
-			})
-
-			local function refresh_clangd_diagnostics(bufnr)
-				local bufs = bufnr and { bufnr } or vim.api.nvim_list_bufs()
-				for _, buf in ipairs(bufs) do
-					if vim.api.nvim_buf_is_valid(buf) then
-						for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf, name = "clangd" })) do
-							local suppress = clangd_should_suppress_diagnostics(client, buf)
-							local uri = vim.uri_from_bufnr(buf)
-							if suppress then
-								clangd_suppressed_diagnostic_uris[uri] = true
-								clangd_clear_diagnostics(buf)
-							else
-								clangd_suppressed_diagnostic_uris[uri] = nil
-							end
-						end
-					end
-				end
-			end
-
-			local function normalize_clangd_diagnostics_mode(mode, current)
-				if mode == "" then
-					return current or "auto"
-				end
-				if mode == "toggle" then
-					return current == "off" and "on" or "off"
-				end
-				if mode == "auto" or mode == "on" or mode == "off" then
-					return mode
-				end
-				return nil
-			end
-
-			vim.api.nvim_create_user_command("ClangdDiagnostics", function(opts)
-				local mode = normalize_clangd_diagnostics_mode(opts.args, clangd_diagnostics_mode)
-				if not mode then
-					vim.notify("Usage: ClangdDiagnostics [auto|on|off|toggle]", vim.log.levels.ERROR)
-					return
-				end
-
-				clangd_diagnostics_mode = mode
-				vim.g.clangd_diagnostics_mode = mode
-				refresh_clangd_diagnostics()
-				vim.notify("clangd diagnostics mode: " .. mode, vim.log.levels.INFO)
-			end, {
-				desc = "Control clangd diagnostics globally",
-				nargs = "?",
-				complete = function()
-					return { "auto", "on", "off", "toggle" }
-				end,
-			})
-
-			vim.api.nvim_create_user_command("ClangdBufferDiagnostics", function(opts)
-				local current = vim.b.clangd_diagnostics or "auto"
-				local mode = normalize_clangd_diagnostics_mode(opts.args, current)
-				if not mode then
-					vim.notify("Usage: ClangdBufferDiagnostics [auto|on|off|toggle]", vim.log.levels.ERROR)
-					return
-				end
-
-				vim.b.clangd_diagnostics = mode == "auto" and nil or mode
-				refresh_clangd_diagnostics(0)
-				vim.notify("buffer clangd diagnostics mode: " .. mode, vim.log.levels.INFO)
-			end, {
-				desc = "Control clangd diagnostics for the current buffer",
-				nargs = "?",
-				complete = function()
-					return { "auto", "on", "off", "toggle" }
-				end,
-			})
-
-			vim.api.nvim_create_user_command("ClangdRestartThreads", function(opts)
-				local threads = tonumber(opts.args) or clangd_threads()
-				for _, client in ipairs(vim.lsp.get_clients({ name = "clangd" })) do
-					client:stop()
-				end
-				vim.lsp.config("clangd", vim.tbl_deep_extend("force", clangd_config, {
-					cmd = clangd_command(threads),
-				}))
-				vim.defer_fn(function()
-					vim.lsp.enable("clangd")
-				end, 100)
-				vim.notify("clangd restarted with -j=" .. tostring(threads), vim.log.levels.INFO)
-			end, {
-				desc = "Restart clangd with a stable thread count",
-				nargs = "?",
-				complete = function()
-					return { "4", "6", "8", "12", "16" }
-				end,
-			})
-
-			vim.api.nvim_create_user_command("ClangdShowStableCmd", function()
-				vim.notify(table.concat(clangd_command(clangd_threads()), " "), vim.log.levels.INFO)
-			end, {
-				desc = "Show stable clangd command",
 			})
 		end,
 	},

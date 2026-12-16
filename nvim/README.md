@@ -7,7 +7,7 @@
 - 🚀 使用 **lazy.nvim** 管理插件，按需加载，启动更快
 - 🎨 默认主题为 **TokyoNight**（透明风格 + 细节高亮优化）
 - ◼️ 内置黑白终端主题（黑底白字 + 灰阶 ANSI 调色板）
-- 🧠 完整 **LSP** 体验（clangd / lua_ls / pyright 等）
+- 🧠 完整 **LSP** 体验（C/C++/CUDA 使用 Clice，另含 lua_ls / pyright 等）
 - 🔍 **Telescope** 搜索 + **nvim-rip-substitute** 轻量替换
 - 🌳 `nvim .` 自动打开 **NvimTree**
 - 📦 **Bufferline** 视觉与交互已优化（保留原有快捷键体系）
@@ -71,6 +71,10 @@ nvim
 ```
 
 即使未执行初始化脚本，首次启动仍会自动安装 lazy.nvim；但建议运行脚本，以一次性补齐外部依赖。
+
+C/C++/CUDA 使用 [Clice](https://github.com/clice-io/clice/tree/main/editors/nvim)，由 Mason 安装。
+CMake 项目可用 `cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON` 生成编译数据库，
+让 Clice 读取项目的编译参数。
 
 ### 4) 健康检查（建议）
 
@@ -240,7 +244,6 @@ nvim
 - `williamboman/mason-lspconfig.nvim`
 - `j-hui/fidget.nvim`
 - `folke/neodev.nvim`
-- `p00f/clangd_extensions.nvim`
 - `ray-x/lsp_signature.nvim`
 - `hrsh7th/nvim-cmp`
 - `hrsh7th/cmp-nvim-lsp`

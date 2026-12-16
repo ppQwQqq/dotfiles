@@ -55,7 +55,7 @@ bash tmux/scripts/install_plugins.sh # tmux plugin manager + plugins
 | [hypr](hypr/) | Hyprland Lua config + GTK4 panel family (vol/net/bt/media/pkg/sys/tray), notification blackhole, SNI proxy, fan control |
 | [quickshell](quickshell/) | QuickShell bar — workspace/clock/net/cava spectrum, MPRIS module |
 | [rofi](rofi/) | Application launcher (Super+D) |
-| [nvim](nvim/) | Neovim — lazy.nvim, LSP (clangd), treesitter, TokyoNight; see its README |
+| [nvim](nvim/) | Neovim with lazy.nvim, Clice for C/C++/CUDA, Tree-sitter, and TokyoNight |
 | [alacritty](alacritty/) | GPU-accelerated terminal — Tokyo Night theme, FiraCode Nerd Font, 50K scrollback |
 | [tmux](tmux/) | Terminal multiplexer — Neovim-aligned keybindings, Catppuccin status bar (top), background-completion tab alerts |
 | [zsh](zsh/) | Shell — Oh My Zsh + powerlevel10k + vi mode + autosuggestions + command-status plugin |
