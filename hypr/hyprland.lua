@@ -358,3 +358,13 @@ hl.bind(mod .. " + equal",  hl.dsp.exec_cmd("pactl set-sink-volume @DEFAULT_SINK
 hl.bind(mod .. " + minus",  hl.dsp.exec_cmd("pactl set-sink-volume @DEFAULT_SINK@ -5%"))
 hl.bind(mod .. " + 0",      hl.dsp.exec_cmd("pactl set-sink-mute @DEFAULT_SINK@ toggle"))
 
+-- Only target screen backlights, never keyboard LEDs. Stay quiet on desktops
+-- without a backlight and keep at least one hardware brightness step.
+local function bind_brightness(key, shortcut, change)
+    local command = "brightnessctl -q -c backlight --min-value=1 set " .. change .. " 2>/dev/null"
+    hl.bind(key, hl.dsp.exec_cmd(command), { repeating = true })
+    hl.bind(mod .. " + CTRL + " .. shortcut, hl.dsp.exec_cmd(command), { repeating = true })
+end
+bind_brightness("XF86MonBrightnessUp",   "equal", "+5%")
+bind_brightness("XF86MonBrightnessDown", "minus", "5%-")
+

@@ -64,6 +64,7 @@ bash tmux/scripts/install_plugins.sh # tmux plugin manager + plugins
 
 ## Notes
 
+- On systems with a Linux backlight device, use the brightness keys or `Super+Ctrl+=` / `Super+Ctrl+-` to adjust screen brightness in 5% steps. Hold to repeat. The bindings use `brightnessctl` and leave keyboard LEDs alone.
 - Thunar opens Swayimg for the image formats declared in `swayimg.desktop`. Hyprland centers the floating viewer on its monitor. The installer sets the image associations when Swayimg is installed, and `bash hypr/set-image-defaults.sh` reapplies them on their own.
 - **waybar/** is legacy — the QuickShell bar replaced it (kept for reference)
 - `bin/hyprland-keybinds` is legacy — keybindings live in `hypr/hyprland.lua` now

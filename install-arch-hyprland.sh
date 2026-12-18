@@ -46,7 +46,7 @@ locale-gen
 printf 'LANG=en_US.UTF-8\nKEYMAP=us\n' > /etc/locale.conf
 printf '%s\n' "$HOSTNAME" > /etc/hostname
 printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' "$HOSTNAME" "$HOSTNAME" > /etc/hosts
-pacman -S --needed --noconfirm hyprland hyprlock hypridle waybar rofi-wayland alacritty thunar sddm fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons fcitx5-configtool xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk polkit-gnome network-manager-applet blueman grim slurp wl-clipboard swaybg pavucontrol playerctl
+pacman -S --needed --noconfirm hyprland hyprlock hypridle waybar rofi-wayland alacritty thunar sddm fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons fcitx5-configtool xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk polkit-gnome network-manager-applet blueman grim slurp wl-clipboard swaybg pavucontrol playerctl brightnessctl
 id "$USERNAME" >/dev/null 2>&1 || useradd -m -G wheel,audio,video,storage,input -s /bin/zsh "$USERNAME"
 echo 'Set root password:'; passwd root
 echo "Set password for $USERNAME:"; passwd "$USERNAME"

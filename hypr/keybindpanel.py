@@ -67,6 +67,10 @@ SHORTCUTS = [
         ("Super + -", "Volume down 5%"),
         ("Super + 0", "Toggle mute"),
     ]),
+    ("SCREEN BRIGHTNESS", [
+        ("Super + Ctrl + = / -", "Raise / lower backlight by 5%"),
+        ("Brightness up / down keys", "Same controls, hold to repeat"),
+    ]),
 ]
 
 CSS = f"""

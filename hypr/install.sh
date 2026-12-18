@@ -21,7 +21,7 @@ if (( install_packages )); then
     fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons fcitx5-configtool \
     xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk \
     polkit-gnome networkmanager network-manager-applet blueman grim slurp \
-    wl-clipboard swaybg pavucontrol playerctl xembedsniproxy tmux)
+    wl-clipboard swaybg pavucontrol playerctl brightnessctl xembedsniproxy tmux)
   printf '%s\n\n' 'Installing Hyprland packages:'
   printf '  %s\n' "${packages[@]}"
   sudo pacman -S --needed "${packages[@]}"

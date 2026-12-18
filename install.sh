@@ -21,7 +21,7 @@ if [ "$packages" -eq 1 ]; then
     alacritty thunar swayimg xdg-utils fcitx5 fcitx5-gtk fcitx5-qt fcitx5-chinese-addons \
     fcitx5-configtool xdg-desktop-portal xdg-desktop-portal-hyprland \
     xdg-desktop-portal-gtk polkit-gnome networkmanager network-manager-applet \
-    blueman grim slurp wl-clipboard swaybg pavucontrol playerctl \
+    blueman grim slurp wl-clipboard swaybg pavucontrol playerctl brightnessctl \
     xembedsniproxy tmux zsh
 fi
 
